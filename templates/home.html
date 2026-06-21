@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boston Housing — Valuation Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --navy-deep:#142A42;
+    --navy-card:#1C3A5C;
+    --navy-field:#193252;
+    --line:#3F6488;
+    --grid:rgba(220,234,245,0.06);
+    --ink:#E7F1FA;
+    --ink-dim:#9FB7CE;
+    --brass:#CE9A5C;
+    --brass-dim:#8A6E4C;
+    --brass-glow:rgba(206,154,92,0.35);
+    --radius:2px;
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+
+  body{
+    background:
+      radial-gradient(var(--grid) 1px, transparent 1px) 0 0/24px 24px,
+      var(--navy-deep);
+    color:var(--ink);
+    font-family:'IBM Plex Mono', monospace;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:32px 16px;
+  }
+
+  .sheet{
+    position:relative;
+    width:100%;
+    max-width:840px;
+    background:var(--navy-card);
+    border:1px solid var(--line);
+    padding:36px 40px 44px;
+  }
+
+  /* corner registration marks, like a drafting sheet */
+  .sheet::before, .sheet::after,
+  .sheet .crop-tl, .sheet .crop-br{
+    content:"";
+    position:absolute;
+    width:18px;
+    height:18px;
+    border:1.5px solid var(--brass);
+  }
+  .sheet::before{ top:-1px; left:-1px; border-right:none; border-bottom:none; }
+  .sheet::after{ bottom:-1px; right:-1px; border-left:none; border-top:none; }
+  .crop-tl{ top:-1px; right:-1px; border-left:none; border-bottom:none; }
+  .crop-br{ bottom:-1px; left:-1px; border-right:none; border-top:none; }
+
+  /* title block */
+  .titleblock{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:1px solid var(--line);
+    padding-bottom:14px;
+    margin-bottom:26px;
+    font-size:11px;
+    letter-spacing:0.08em;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+  }
+  .titleblock span{ display:block; }
+  .titleblock .meta{ display:flex; gap:22px; }
+  .titleblock .meta div{ text-align:right; }
+  .titleblock .meta b{ display:block; color:var(--ink); font-weight:500; font-size:12px; }
+
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:26px;
+    letter-spacing:0.01em;
+    color:var(--ink);
+  }
+
+  .subtitle{
+    font-size:12.5px;
+    color:var(--brass);
+    letter-spacing:0.04em;
+    margin-top:4px;
+    margin-bottom:28px;
+  }
+
+  .form-grid{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:22px 28px;
+  }
+
+  .field{ display:flex; flex-direction:column; }
+  .field.full{ grid-column:1/-1; }
+
+  .field-head{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    margin-bottom:4px;
+  }
+
+  .idx{
+    font-size:10.5px;
+    color:var(--navy-deep);
+    background:var(--brass);
+    padding:1px 5px;
+    border-radius:var(--radius);
+    font-weight:600;
+    letter-spacing:0.03em;
+  }
+
+  label{
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.04em;
+    color:var(--ink);
+  }
+
+  .caption{
+    font-size:11px;
+    color:var(--ink-dim);
+    margin-bottom:7px;
+    line-height:1.3;
+  }
+
+  input{
+    width:100%;
+    background:var(--navy-field);
+    border:none;
+    border-bottom:1px solid var(--line);
+    color:var(--ink);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+    padding:9px 10px;
+    border-radius:var(--radius) var(--radius) 0 0;
+  }
+
+  input::placeholder{ color:var(--ink-dim); opacity:0.5; }
+
+  input:focus{
+    outline:none;
+    border-bottom:1px solid var(--brass);
+    box-shadow:0 1px 0 0 var(--brass), 0 0 0 3px var(--brass-glow) inset;
+  }
+
+  input:focus-visible{
+    outline:2px solid var(--brass);
+    outline-offset:2px;
+  }
+
+  button{
+    width:100%;
+    margin-top:30px;
+    padding:15px;
+    border:1px solid var(--brass);
+    border-radius:var(--radius);
+    background:linear-gradient(180deg, var(--brass) 0%, var(--brass-dim) 100%);
+    color:var(--navy-deep);
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition:filter 0.15s ease;
+  }
+
+  button:hover{ filter:brightness(1.08); }
+  button:focus-visible{ outline:2px solid var(--ink); outline-offset:3px; }
+
+  .result{
+    position:relative;
+    margin-top:28px;
+    padding:20px 24px;
+    border:1px solid var(--brass);
+    background:rgba(206,154,92,0.08);
+    text-align:center;
+  }
+
+  .result .tag{
+    position:absolute;
+    top:-10px;
+    right:18px;
+    background:var(--navy-card);
+    padding:0 8px;
+    font-size:10px;
+    letter-spacing:0.08em;
+    color:var(--brass);
+    text-transform:uppercase;
+  }
+
+  .result .result-label{
+    font-size:11px;
+    letter-spacing:0.1em;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+
+  .result .result-value{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:28px;
+    color:var(--brass);
+  }
+
+  @media (max-width:640px){
+    .sheet{ padding:28px 22px 34px; }
+    .form-grid{ grid-template-columns:1fr; }
+    .titleblock{ flex-direction:column; align-items:flex-start; gap:10px; }
+    .titleblock .meta{ gap:16px; }
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="sheet">
+  <span class="crop-tl"></span>
+  <span class="crop-br"></span>
+
+  <div class="titleblock">
+    <div>
+      <span>Dwg. No. 027-B</span>
+      <span>Census-tract input sheet</span>
+    </div>
+    <div class="meta">
+      <div><b>13</b>parameters</div>
+      <div><b>OLS</b>model type</div>
+    </div>
+  </div>
+
+  <h1>Boston Housing Valuation</h1>
+  <p class="subtitle">Enter the 13 tract-level measurements to estimate median home value</p>
+
+  <form action="{{ url_for('predict') }}" method="post">
+    <div class="form-grid">
+
+      <div class="field">
+        <div class="field-head"><span class="idx">01</span><label for="CRIM">CRIM</label></div>
+        <p class="caption">Per-capita crime rate by town</p>
+        <input type="number" step="any" id="CRIM" name="CRIM" placeholder="e.g. 0.006" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">02</span><label for="ZN">ZN</label></div>
+        <p class="caption">Residential land zoned for large lots, %</p>
+        <input type="number" step="any" id="ZN" name="ZN" placeholder="e.g. 18.0" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">03</span><label for="INDUS">INDUS</label></div>
+        <p class="caption">Non-retail business acreage, %</p>
+        <input type="number" step="any" id="INDUS" name="INDUS" placeholder="e.g. 2.3" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">04</span><label for="CHAS">CHAS</label></div>
+        <p class="caption">Borders the Charles River (1 = yes, 0 = no)</p>
+        <input type="number" step="any" id="CHAS" name="CHAS" placeholder="0 or 1" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">05</span><label for="NOX">NOX</label></div>
+        <p class="caption">Nitric oxide concentration, ppm ×10</p>
+        <input type="number" step="any" id="NOX" name="NOX" placeholder="e.g. 0.538" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">06</span><label for="RM">RM</label></div>
+        <p class="caption">Average rooms per dwelling</p>
+        <input type="number" step="any" id="RM" name="RM" placeholder="e.g. 6.4" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">07</span><label for="AGE">AGE</label></div>
+        <p class="caption">Units built before 1940, %</p>
+        <input type="number" step="any" id="AGE" name="AGE" placeholder="e.g. 65.2" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">08</span><label for="DIS">DIS</label></div>
+        <p class="caption">Weighted distance to employment centers</p>
+        <input type="number" step="any" id="DIS" name="DIS" placeholder="e.g. 4.1" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">09</span><label for="RAD">RAD</label></div>
+        <p class="caption">Accessibility to radial highways, index</p>
+        <input type="number" step="any" id="RAD" name="RAD" placeholder="e.g. 4" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">10</span><label for="TAX">TAX</label></div>
+        <p class="caption">Property tax rate, per $10,000</p>
+        <input type="number" step="any" id="TAX" name="TAX" placeholder="e.g. 307" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">11</span><label for="PTRATIO">PTRATIO</label></div>
+        <p class="caption">Pupil-teacher ratio by town</p>
+        <input type="number" step="any" id="PTRATIO" name="PTRATIO" placeholder="e.g. 18.4" required>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="idx">12</span><label for="B">B</label></div>
+        <p class="caption">Demographic composition index (legacy dataset variable)</p>
+        <input type="number" step="any" id="B" name="B" placeholder="e.g. 396.9" required>
+      </div>
+
+      <div class="field full">
+        <div class="field-head"><span class="idx">13</span><label for="LSTAT">LSTAT</label></div>
+        <p class="caption">Lower-income population share, %</p>
+        <input type="number" step="any" id="LSTAT" name="LSTAT" placeholder="e.g. 12.6" required>
+      </div>
+
+    </div>
+
+    <button type="submit">Run Valuation</button>
+  </form>
+
+  {% if prediction_text %}
+  <div class="result">
+    <span class="tag">Model output</span>
+    <p class="result-label">Estimated Market Value</p>
+    <p class="result-value">{{ prediction_text }}</p>
+  </div>
+  {% endif %}
+
+</div>
+
+</body>
+</html>
